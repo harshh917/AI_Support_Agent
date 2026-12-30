@@ -1,377 +1,197 @@
- ## **AI Support Agent**
+![AI Support Agent — Draft a reply, show the evidence and decide when to hand off](docs/cover.svg)
 
-An auditable AI customer-support agent built on the Customer Support on Twitter dataset.
+# AI Support Agent
 
-## What it does
+**When should a support agent hand a conversation to a person?** This Python prototype classifies a customer message, retrieves similar AppleSupport conversations and drafts a reply. A separate policy decides whether the draft is eligible for automatic handling. The caller gets the draft, supporting thread IDs and a reason for the decision. Nothing is posted to a customer.
 
-1. Classifies incoming customer messages into 10 support intents.
-2. Retrieves historically similar AppleSupport conversations.
-3. Drafts a reply grounded in historical resolutions.
-4. Decides whether to auto-handle or escalate to a human.
-
-> **The proof is worth more than the system.**
+[Architecture](#architecture) · [Data flow](#data-flow) · [Quick start](#quick-start) · [Evaluation](#evaluation) · [Offline checks](#offline-checks) · [Decision log](reports/decision_log.md)
 
 ## Architecture
 
-```text
-Customer message
-       |
-       v
-Intent Classification (Gemini)
-       |
-       v
-Historical Retrieval (TF-IDF + Cosine Similarity)
-       |
-       v
-Grounded Reply Draft (Gemini)
-       |
-       v
-Escalation Decision (Rule-based)
-       |
-       v
-Reply + Intent + Evidence + Escalation Reason
-```
+![Incoming messages and historical threads feed a Gemini draft and a separate routing policy](docs/architecture.svg)
 
-## Dataset
+| Stage | Code | What happens |
+| --- | --- | --- |
+| Prepare history | [Filter CSV](scripts/download_data.py) · [Rebuild threads](scripts/build_threads.py) | Select brand tweets and related messages, follow reply IDs and flag threads ending with a brand response. |
+| Classify | [classify.py](src/classify.py) | Ask Gemini for one of ten intents, a confidence value and a reason. Unknown intent names become `other`. |
+| Retrieve | [retrieve.py](src/retrieve.py) | Build a TF-IDF index on first use from each eligible thread’s first customer turn. Rank the incoming message by cosine similarity. |
+| Draft | [draft_reply.py](src/draft_reply.py) | Send the message, intent and matching conversation turns to Gemini. With no matches, the prompt asks for cautious general guidance. |
+| Route | [escalate.py](src/escalate.py) | Evaluate policy rules in order. The first failing check determines the handoff reason. |
+| Return | [pipeline.py](src/pipeline.py) | Return a Python dictionary. The caller decides what to do with it. |
 
-Source: Kaggle Customer Support on Twitter (`thoughtvector/customer-support-on-twitter`)
+The index uses unigrams and bigrams with up to 5,000 features. It lives in memory for the life of the process. Restart the process after rebuilding the threads.
 
-Target brand: **AppleSupport**
+## Data flow
 
-After preprocessing:
+![Illustrative trace showing why an agent with 0.88 intent confidence still escalates a case with 0.46 retrieval similarity](docs/data-flow.svg)
 
-| Data | Count |
-|---|---:|
-| AppleSupport authored tweets | 106,860 |
-| Processed rows | 213,483 |
-| Customer-authored messages | 106,623 |
-| Reconstructed threads | 71,386 |
+### Two thresholds, two decisions
 
-The dataset contains multi-turn conversations connected through Twitter reply IDs.
+A conversation can be useful context for a draft and still be too weak to justify an automatic reply. These are the defaults in [config.yaml](config.yaml).
 
-### Resolution limitation
+| Check | Rule | Effect |
+| --- | --- | --- |
+| Retrieval | Similarity ≥ 0.35 | Keep up to five matching conversations for drafting. |
+| Intent policy | `account_security` | Always flag for review. |
+| Classifier confidence | Below 0.75 | Flag for review. |
+| Strongest match | Below 0.50 | Flag for review. No matches count as 0. |
+| All routing checks pass | No policy exception and both scores meet their thresholds | Return `escalate=False`. |
 
-The dataset does not provide a reliable explicit `resolved` label. For retrieval, a thread is treated as resolved when it ends on a brand-authored response. This is only a heuristic and does not prove customer satisfaction.
+The pipeline drafts **before** it applies the policy, even for account security. Confidence is model-reported. The thresholds are manually chosen and have not been calibrated against production outcomes.
 
-## Intent taxonomy
+### Output contract
 
-| Intent | Description |
-|---|---|
-| `keyboard_input` | Keyboard, autocorrect and unexpected character/input problems |
-| `battery_power` | Battery drain, charging and power problems |
-| `software_update` | Problems primarily related to software updates |
-| `app_media_issue` | Apps, media, Photos, Music, iMessage and similar issues |
-| `connectivity` | Wi-Fi, Bluetooth, cellular and network issues |
-| `device_hardware` | Hardware, camera, screen, buttons and sensors |
-| `account_security` | Apple ID, password, recovery and security |
-| `purchase_order` | Orders, shipping, payment, gift cards and returns |
-| `how_to_support` | Configuration and general how-to questions |
-| `other` | Unclear or miscellaneous requests |
+| Field | Meaning |
+| --- | --- |
+| `message` | Original input |
+| `intent`, `intent_confidence` | Predicted category and reported confidence |
+| `reply` | Draft response, including when escalation is required |
+| `grounding_threads` | IDs of historical conversations supplied to the drafting model |
+| `escalate`, `escalate_reason` | Boolean routing recommendation and the rule that decided it |
 
-Ambiguous messages follow a primary-symptom rule. For example, battery drain after an update is `battery_power`, while an app failure after an update is `app_media_issue`.
+## Quick start
 
-## Repository structure
-
-```text
-AI_Support_Agent/
-├── src/
-│   ├── classify.py
-│   ├── retrieve.py
-│   ├── llm_client.py
-│   ├── draft_reply.py
-│   ├── escalate.py
-│   └── pipeline.py
-├── scripts/
-│   ├── download_data.py
-│   ├── build_threads.py
-│   └── build_golden_set.py
-├── eval/
-│   ├── metrics.py
-│   ├── llm_judge.py
-│   ├── judge_agreement.py
-│   └── golden_set/
-│       ├── golden.jsonl
-│       └── README.md
-├── reports/
-│   ├── report.md
-│   └── decision_log.md
-├── data/
-│   ├── raw/
-│   └── processed/
-├── config.yaml
-├── requirements.txt
-└── README.md
-```
-
-## Requirements
-
-- Python 3.10+
-- Gemini API key
-- Kaggle Customer Support on Twitter dataset
-
-## Installation
+Use Python 3.10+ and run commands from the repository root. To try the policy without Gemini or Kaggle, jump to [offline checks](#offline-checks).
 
 ```bash
+git clone https://github.com/harshh917/AI_Support_Agent.git
+cd AI_Support_Agent
 python -m venv .venv
 ```
 
-Windows PowerShell:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Install dependencies:
+Activate the environment with `source .venv/bin/activate` on macOS or Linux, or `.\.venv\Scripts\Activate.ps1` in PowerShell. Then install the dependencies.
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-## Environment setup
+### Getting the dataset
 
-Create `.env` in the project root:
-
-```env
-GEMINI_API_KEY=your_api_key_here
-```
-
-Do not commit `.env`.
-
-## Dataset setup
-
-Place the downloaded Kaggle CSV at:
-
-```text
-data/raw/twcs.csv
-```
-
-Then run:
+Download [Customer Support on Twitter](https://www.kaggle.com/datasets/thoughtvector/customer-support-on-twitter) and place the extracted CSV at `data/raw/twcs.csv`. The first script reads the local file. It does not fetch it from Kaggle.
 
 ```bash
 python scripts/download_data.py
 python scripts/build_threads.py
 ```
 
-This creates the AppleSupport processed data and:
+This produces `data/processed/brand_subsample.csv` followed by `data/processed/threads.jsonl`. The reported AppleSupport run contained 106,860 brand tweets and 106,623 customer messages, grouped into 71,386 threads. The filter reads the full CSV into memory. The current `max_threads` setting does not enforce a hard cap on the final thread count.
 
-```text
-data/processed/threads.jsonl
+**What “resolved” means here.** A thread with at least two turns that ends in a brand reply is eligible for retrieval. The builder follows the first reply when the conversation branches. Neither signal proves that the customer’s problem was solved.
+
+### Run a message
+
+Create a local `.env` using [.env.example](.env.example) as a guide and set `GEMINI_API_KEY`. Check that the model IDs under `model` in [config.yaml](config.yaml) are available to your account. Keep your key out of Git.
+
+```bash
+python -m src.pipeline "My iPhone battery drains quickly after the update."
 ```
 
-## Run the pipeline
+Or call it from Python.
 
 ```python
 from src.pipeline import run
 
-result = run("My iPhone battery is draining very quickly")
-print(result)
+result = run("My order hasn't arrived after two weeks.")
+print(result["intent"], result["grounding_threads"])
+print(result["escalate"], result["escalate_reason"])
+print(result["reply"])
 ```
 
-The result contains:
-
-```text
-message
-intent
-intent_confidence
-reply
-grounding_threads
-escalate
-escalate_reason
-```
-
-## Retrieval
-
-Historical conversations are retrieved using TF-IDF and cosine similarity.
-
-```yaml
-retrieval:
-  top_k: 5
-  min_similarity: 0.35
-```
-
-Retrieved conversations are supplied to the reply-drafting stage as historical evidence. The model is instructed not to invent brand-specific policies unsupported by the evidence.
-
-## Escalation
-
-Escalation is intentionally rule-based:
-
-```yaml
-escalation:
-  min_classifier_confidence: 0.75
-  min_grounding_similarity: 0.5
-  always_escalate_intents:
-    - "account_security"
-```
-
-A case is escalated when:
-
-1. the intent is `account_security`;
-2. classifier confidence is below `0.75`; or
-3. best historical similarity is below `0.50`.
+Live calls send the message and, for drafting, retrieved conversation text to Gemini. Use data you have permission to share. Calls can consume quota.
 
 ## Evaluation
 
-The golden evaluation set contains **200 examples**.
+**The majority guess gets 86 of 200 messages right while ignoring nine intents.** That makes macro F1, which gives each class equal weight, particularly useful here.
 
-Run:
+| Reported intent baseline | Accuracy | Macro F1 | Weighted F1 |
+| --- | ---: | ---: | ---: |
+| Always predict `app_media_issue` | 43% | 0.06 | 0.26 |
+| TF-IDF + balanced logistic regression | 46% | 0.31 | 0.44 |
 
-```bash
-python -m eval.metrics --golden eval/golden_set/golden.jsonl
-```
+These are [reported baseline results](reports/report.md). The logistic regression model uses weak keyword labels. The [200-example set](eval/golden_set/golden.jsonl) contains 126 short and 74 long threads with model-assisted labels that need independent review. The training and evaluation data come from the same corpus, so check overlap before drawing conclusions about generalisation.
 
-LLM pipeline results are cached in:
+**Gemini evaluation is incomplete.** The original run hit a daily quota. There is no full-set Gemini accuracy, reply-quality score or human agreement result to report.
 
-```text
-eval/results_cache.jsonl
-```
+### Reproduce the evaluation
 
-### Baseline results
-
-| Metric | Trivial Baseline | TF-IDF + Logistic Regression |
-|---|---:|---:|
-| Accuracy | 43% | 46% |
-| Macro F1 | 0.06 | 0.31 |
-| Weighted F1 | 0.26 | 0.44 |
-
-The trivial baseline always predicts `app_media_issue`, the majority class. Therefore, its 43% accuracy is misleading; macro F1 is more informative.
-
-## LLM-as-judge
-
-Run:
+With the processed data and key configured, train the local baseline first. Start with five live examples.
 
 ```bash
-python -m eval.llm_judge --golden eval/golden_set/golden.jsonl
+python -m scripts.train_baseline
+python -m eval.metrics --golden eval/golden_set/golden.jsonl --llm-limit 5
+python -m eval.llm_judge --golden eval/golden_set/golden.jsonl --limit 5 --out eval/golden_set/judge_scores.jsonl
 ```
 
-The judge scores:
+- `eval.metrics` runs both baselines first. The LLM limit defaults to 10. **Zero means all examples.** Results are cached by message in `eval/results_cache.jsonl`. Use a fresh cache when changing models, prompts or thresholds.
+- The [judge](eval/llm_judge.py) scores cached replies on groundedness, relevance, actionability and tone from 1 to 5. The explicit output path above matches the agreement script.
+- After independently scoring the same replies in `eval/golden_set/human_scores.jsonl`, run `python -m eval.judge_agreement` for quadratic-weighted Cohen’s kappa and mean absolute error. See the [scoring instructions](eval/judge_agreement.py).
 
-- Groundedness
-- Relevance
-- Actionability
-- Tone
+<details>
+<summary><strong>Intent taxonomy and label counts</strong></summary>
 
-Each dimension is scored from 1–5.
+| Intent | Examples |
+| --- | ---: |
+| `app_media_issue` | 86 |
+| `keyboard_input` | 21 |
+| `battery_power` | 18 |
+| `software_update` | 16 |
+| `device_hardware` | 13 |
+| `how_to_support` | 13 |
+| `connectivity` | 12 |
+| `purchase_order` | 9 |
+| `account_security` | 7 |
+| `other` | 5 |
 
-Judge/human agreement is evaluated with:
+The primary symptom determines the label. Battery drain after an update is `battery_power`. An app failing after an update is `app_media_issue`. See the [label schema](eval/golden_set/README.md).
 
-```bash
-python -m eval.judge_agreement
+</details>
+
+## Offline checks
+
+After installing dependencies, run this snippet from the repo root. It exercises the actual routing policy without a key, dataset or model call.
+
+```python
+from src.escalate import decide
+
+def review(intent, confidence, similarity):
+    return decide(
+        {"intent": intent, "confidence": confidence},
+        {"max_grounding_similarity": similarity},
+    )["escalate"]
+
+assert review("account_security", 1.0, 1.0)
+assert review("battery_power", 0.74, 0.90)
+assert review("battery_power", 0.88, 0.46)
+assert not review("battery_power", 0.75, 0.50)
 ```
 
-using quadratic-weighted Cohen's kappa and mean absolute error.
+For the [pytest suite](tests/test_pipeline.py), the classifier is mocked but the Gemini client still initialises on import. The baseline test also loads `data/processed/baseline_clf.pkl`. With the trained baseline and key present, use `python -m pytest -q`.
 
-### API quota limitation
+To run the suite offline without training on the dataset, save the following as `smoke.py` in the repository root and run `python smoke.py`. The temporary model only checks the code path and is discarded after the tests.
 
-During evaluation, the Gemini free-tier daily generation quota was exhausted. Therefore, a full 200-example LLM evaluation and judge run could not be completed without additional API quota.
+```python
+import os
+import tempfile
+from pathlib import Path
 
-No unsupported LLM performance number is reported.
+os.environ["GEMINI_API_KEY"] = "offline-test-only"
+import pytest
+import src.classify as classifier
 
-The agreement harness is implemented but could not be populated with fresh LLM-judge scores because the available Gemini free-tier quota was exhausted during evaluation.
-
-## Golden set
-
-The golden set contains 200 examples sampled using a fixed random seed and thread-length buckets:
-
-```text
-Short threads: 126
-Long threads:   74
-Total:         200
+with tempfile.TemporaryDirectory() as tmp:
+    classifier.BASELINE_MODEL_PATH = Path(tmp) / "smoke.pkl"
+    classifier.train_simple_baseline(
+        ["battery drain", "app crash", "battery low", "media app"],
+        ["battery_power", "app_media_issue"] * 2,
+    )
+    raise SystemExit(pytest.main(["-q", "tests"]))
 ```
 
-The initial labels were model-assisted and require manual review before being treated as independently hand-labelled ground truth.
+## Further work
 
-## Failure modes
+- Review ambiguous and low-frequency labels with human annotators.
+- Split conversations by thread before training and retrieval evaluation.
+- Compare lexical and semantic retrieval on the same held-out cases.
+- Measure how often the agent misses a necessary handoff before adjusting thresholds.
 
-1. **Class imbalance** — the majority class makes accuracy misleading.
-2. **Ambiguous multi-issue messages** — keyword-only classification can choose the wrong issue.
-3. **Sparse minority intents** — low-frequency categories have uneven recall.
-4. **Resolution heuristic errors** — ending on a brand response does not prove successful resolution.
-5. **Noisy historical replies** — shortened links and conversational fragments can propagate dataset noise.
-
-Detailed failure analysis is in `reports/report.md`.
-
-## Headline-number caveat
-
-The 43% majority-baseline accuracy is the most misleading headline number because it comes entirely from predicting the dominant class.
-
-Its macro F1 is only 0.06.
-
-Likewise, the 46% TF-IDF accuracy should not be interpreted as production accuracy: the evaluation set contains only 200 examples, is imbalanced, and its labels require review.
-
-The number of threads marked resolved is also not a business resolution rate because resolution is inferred from conversation structure.
-
-## Next steps
-
-With one additional week:
-
-1. Build a genuinely hand-labelled balanced evaluation set.
-2. Compare TF-IDF retrieval with embedding retrieval.
-3. Tune escalation thresholds using validation data.
-4. Expand human-vs-LLM judge agreement testing.
-5. Analyze errors by intent, message length, retrieval similarity and escalation outcome.
-
-## Reproducibility
-
-```bash
-python scripts/download_data.py
-python scripts/build_threads.py
-python -m eval.metrics --golden eval/golden_set/golden.jsonl
-python -m eval.llm_judge --golden eval/golden_set/golden.jsonl
-```
-
-## Tests
-
-```bash
-python -m pytest
-```
-
-## Configuration
-
-Main settings are in `config.yaml`.
-
-```yaml
-brand:
-  twitter_handle: "AppleSupport"
-  max_threads: 20000
-
-model:
-  classify: "gemini-3.8-flash"
-  draft: "gemini-3.8-flash"
-  judge: "gemini-3.8-flash"
-
-retrieval:
-  top_k: 5
-  min_similarity: 0.35
-
-escalation:
-  min_classifier_confidence: 0.75
-  min_grounding_similarity: 0.5
-  always_escalate_intents:
-    - "account_security"
-```
-
-## Documentation
-
-- `reports/report.md` — problem framing, evaluation, failure analysis and next steps
-- `reports/decision_log.md` — non-obvious engineering decisions
-- `eval/golden_set/README.md` — golden-set documentation
-
-## Limitations
-
-This is a research/prototype system, not a production deployment.
-
-Important limitations:
-
-- resolution is inferred rather than explicitly labelled;
-- Twitter data contains noisy conversational artifacts;
-- the golden set requires human verification;
-- the dataset is class-imbalanced;
-- LLM evaluation was constrained by free-tier API quota;
-- retrieval uses TF-IDF rather than semantic embeddings;
-- escalation thresholds are manually configured.
-
-## Submission principle
-
-The project prioritizes measurable evidence over architectural complexity.
-
-The goal is to clearly show what was built, what was measured, what worked, what failed, what remains uncertain, and what should be improved next.
+[Evaluation report](reports/report.md) · [Engineering decisions](reports/decision_log.md) · [Golden-set preparation](scripts/build_golden_set.py)

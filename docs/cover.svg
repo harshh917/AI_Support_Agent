@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="250" viewBox="0 0 960 250"><title>AI Support Agent — Draft, ground and route customer support replies</title><defs><marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#76e5fe"/></marker></defs><rect width="960" height="250" rx="18" fill="#10162e"/><g font-family="Arial, Helvetica, sans-serif">
+<text x="42" y="46" text-anchor="start" font-size="16" fill="#76e5fe" font-weight="700">CUSTOMER SUPPORT    /    AI SYSTEMS</text>
+<text x="40" y="115" text-anchor="start" font-size="55" fill="#f4faf9" font-weight="700">AI Support Agent</text>
+<text x="42" y="159" text-anchor="start" font-size="20" fill="#d5dfec" font-weight="400">Draft a reply. Show the evidence. Decide when to hand off.</text>
+<text x="42" y="211" text-anchor="start" font-size="18" fill="#c2afff" font-weight="700">Python     /     Gemini     /     TF-IDF     /     scikit-learn</text>
+<rect x="682" y="42" width="218" height="84" rx="13" fill="#192442" stroke="#76e5fe" />
+<rect x="743" y="140" width="182" height="68" rx="13" fill="#192442" stroke="#c2afff" />
+<rect x="706" y="67" width="160" height="6" rx="3" fill="#76e5fe"/>
+<rect x="706" y="86" width="112" height="6" rx="3" fill="#76e5fe"/>
+<rect x="706" y="104" width="72" height="6" rx="3" fill="#76e5fe"/>
+<rect x="766" y="163" width="129" height="6" rx="3" fill="#c2afff"/>
+<rect x="766" y="184" width="86" height="6" rx="3" fill="#c2afff"/>
+<path d="M700 127v20l21-20M899 209v15l-20-15" fill="none" stroke="#c2afff" stroke-width="2"/>
+</g></svg>

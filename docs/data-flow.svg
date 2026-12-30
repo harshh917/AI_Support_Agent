@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="648" viewBox="0 0 960 648"><title>An example with classifier confidence 0.88 and similarity 0.46 goes to human review.</title><defs><marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#76e5fe"/></marker></defs><rect width="960" height="648" rx="18" fill="#10162e"/><g font-family="Arial, Helvetica, sans-serif">
+<text x="32" y="44" text-anchor="start" font-size="19" fill="#c2afff" font-weight="700">02   /   ROUTING TRACE   /   ILLUSTRATIVE INPUT</text>
+<rect x="36" y="80" width="53" height="42" rx="13" fill="#192442" stroke="#76e5fe" />
+<text x="62" y="108" text-anchor="middle" font-size="19" fill="#76e5fe" font-weight="700">01</text>
+<text x="115" y="99" text-anchor="start" font-size="22" fill="#f4faf9" font-weight="700">Customer message</text>
+<text x="115" y="131" text-anchor="start" font-size="18" fill="#d5dfec" font-weight="400">“My battery drains quickly after the update.”</text>
+<path d="M62 123v45" stroke="#76e5fe" stroke-width="2.5" fill="none" marker-end="url(#tip)"/>
+<rect x="36" y="174" width="53" height="42" rx="13" fill="#192442" stroke="#76e5fe" />
+<text x="62" y="202" text-anchor="middle" font-size="19" fill="#76e5fe" font-weight="700">02</text>
+<text x="115" y="193" text-anchor="start" font-size="22" fill="#f4faf9" font-weight="700">Classify the main symptom</text>
+<text x="115" y="225" text-anchor="start" font-size="18" fill="#d5dfec" font-weight="400">battery_power   ·   Example confidence 0.88 clears the 0.75 threshold.</text>
+<path d="M62 217v45" stroke="#76e5fe" stroke-width="2.5" fill="none" marker-end="url(#tip)"/>
+<rect x="36" y="268" width="53" height="42" rx="13" fill="#192442" stroke="#76e5fe" />
+<text x="62" y="296" text-anchor="middle" font-size="19" fill="#76e5fe" font-weight="700">03</text>
+<text x="115" y="287" text-anchor="start" font-size="22" fill="#f4faf9" font-weight="700">Find similar threads</text>
+<text x="115" y="319" text-anchor="start" font-size="18" fill="#d5dfec" font-weight="400">Example scores 0.46, 0.39 and 0.21. Only the first two clear the 0.35 filter.</text>
+<path d="M62 311v45" stroke="#76e5fe" stroke-width="2.5" fill="none" marker-end="url(#tip)"/>
+<rect x="36" y="362" width="53" height="42" rx="13" fill="#192442" stroke="#76e5fe" />
+<text x="62" y="390" text-anchor="middle" font-size="19" fill="#76e5fe" font-weight="700">04</text>
+<text x="115" y="381" text-anchor="start" font-size="22" fill="#f4faf9" font-weight="700">Draft a reply</text>
+<text x="115" y="413" text-anchor="start" font-size="18" fill="#d5dfec" font-weight="400">Gemini receives the message, intent and both retained conversations.</text>
+<path d="M62 405v45" stroke="#76e5fe" stroke-width="2.5" fill="none" marker-end="url(#tip)"/>
+<rect x="36" y="456" width="53" height="42" rx="13" fill="#192442" stroke="#76e5fe" />
+<text x="62" y="484" text-anchor="middle" font-size="19" fill="#76e5fe" font-weight="700">05</text>
+<text x="115" y="475" text-anchor="start" font-size="22" fill="#f4faf9" font-weight="700">Apply the stricter routing rule</text>
+<text x="115" y="507" text-anchor="start" font-size="18" fill="#d5dfec" font-weight="400">The best score is 0.46. It falls below 0.50, so the draft needs review.</text>
+<rect x="35" y="548" width="890" height="68" rx="13" fill="#192442" stroke="#c2afff" />
+<text x="480" y="589" text-anchor="middle" font-size="20" fill="#c2afff" font-weight="700">Result   /   escalate = True     ·     A draft exists, but the evidence is weak.</text>
+</g></svg>

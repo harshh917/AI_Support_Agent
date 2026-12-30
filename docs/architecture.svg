@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="740" viewBox="0 0 960 740"><title>Gemini classification and historical retrieval feed drafting, followed by rule-based routing.</title><defs><marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#76e5fe"/></marker></defs><rect width="960" height="740" rx="18" fill="#10162e"/><g font-family="Arial, Helvetica, sans-serif">
+<text x="32" y="44" text-anchor="start" font-size="19" fill="#c2afff" font-weight="700">01   /   SYSTEM ARCHITECTURE</text>
+<rect x="39" y="71" width="412" height="80" rx="13" fill="#192442" stroke="#76e5fe" />
+<text x="245" y="103" text-anchor="middle" font-size="21" fill="#76e5fe" font-weight="700">Incoming message</text>
+<text x="245" y="130" text-anchor="middle" font-size="17" fill="#d5dfec" font-weight="400">src/pipeline.py calls classify()</text>
+<rect x="509" y="71" width="412" height="80" rx="13" fill="#192442" stroke="#76e5fe" />
+<text x="715" y="103" text-anchor="middle" font-size="21" fill="#76e5fe" font-weight="700">Historical conversations</text>
+<text x="715" y="130" text-anchor="middle" font-size="17" fill="#d5dfec" font-weight="400">CSV → reply chains → threads.jsonl</text>
+<path d="M245 151V204" stroke="#76e5fe" stroke-width="2.5" fill="none" marker-end="url(#tip)"/>
+<path d="M715 151V204" stroke="#76e5fe" stroke-width="2.5" fill="none" marker-end="url(#tip)"/>
+<rect x="39" y="208" width="412" height="80" rx="13" fill="#192442" stroke="#c2afff" />
+<text x="245" y="240" text-anchor="middle" font-size="21" fill="#c2afff" font-weight="700">Gemini classifier</text>
+<text x="245" y="267" text-anchor="middle" font-size="17" fill="#d5dfec" font-weight="400">Intent and confidence</text>
+<rect x="509" y="208" width="412" height="80" rx="13" fill="#192442" stroke="#c2afff" />
+<text x="715" y="240" text-anchor="middle" font-size="21" fill="#c2afff" font-weight="700">TF-IDF retrieval</text>
+<text x="715" y="267" text-anchor="middle" font-size="17" fill="#d5dfec" font-weight="400">First customer turns · cosine similarity</text>
+<path d="M245 288V320H480V353" stroke="#76e5fe" stroke-width="2.5" fill="none" marker-end="url(#tip)"/>
+<path d="M715 288V320H493" stroke="#76e5fe" stroke-width="2.5" fill="none" marker-end="url(#tip)"/>
+<rect x="167" y="357" width="626" height="80" rx="13" fill="#192442" stroke="#76e5fe" />
+<text x="480" y="389" text-anchor="middle" font-size="21" fill="#76e5fe" font-weight="700">Gemini reply draft</text>
+<text x="480" y="416" text-anchor="middle" font-size="17" fill="#d5dfec" font-weight="400">Message, intent and up to five historical conversations</text>
+<path d="M480 437V487" stroke="#76e5fe" stroke-width="2.5" fill="none" marker-end="url(#tip)"/>
+<rect x="167" y="491" width="626" height="80" rx="13" fill="#192442" stroke="#c2afff" />
+<text x="480" y="523" text-anchor="middle" font-size="21" fill="#c2afff" font-weight="700">Routing policy</text>
+<text x="480" y="550" text-anchor="middle" font-size="17" fill="#d5dfec" font-weight="400">Check intent, confidence and strongest match</text>
+<path d="M480 571V593H248V623" stroke="#76e5fe" stroke-width="2.5" fill="none" marker-end="url(#tip)"/>
+<path d="M480 571V593H712V623" stroke="#76e5fe" stroke-width="2.5" fill="none" marker-end="url(#tip)"/>
+<rect x="39.5" y="627" width="417" height="80" rx="13" fill="#192442" stroke="#ffac98" />
+<text x="248" y="659" text-anchor="middle" font-size="21" fill="#ffac98" font-weight="700">Human review</text>
+<text x="248" y="686" text-anchor="middle" font-size="17" fill="#d5dfec" font-weight="400">Return draft and escalation reason</text>
+<rect x="503.5" y="627" width="417" height="80" rx="13" fill="#192442" stroke="#76e5fe" />
+<text x="712" y="659" text-anchor="middle" font-size="21" fill="#76e5fe" font-weight="700">Auto-handle candidate</text>
+<text x="712" y="686" text-anchor="middle" font-size="17" fill="#d5dfec" font-weight="400">Return draft and supporting thread IDs</text>
+</g></svg>
